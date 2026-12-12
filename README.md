@@ -26,17 +26,92 @@ HFHUB_HOME=/data/hfhub ./hfhub -addr 0.0.0.0:8787
 
 ### Docker
 
+镜像已发布到 Docker Hub（amd64 / arm64），可直接拉取，无需本地构建：
+
+```bash
+docker pull cxzjoy/hfhub:latest
+```
+
+挂载目录必须先建好并交给 uid 1000，否则容器会因 `config.json` 写入失败而起不来：
+
+```bash
+sudo mkdir -p /data/hfhub
+sudo chown 1000:1000 /data/hfhub
+```
+
+#### docker run
+
+```bash
+docker run -d --name hfhub --restart unless-stopped \
+  -p 127.0.0.1:8787:8787 \
+  -v /data/hfhub:/data \
+  -e HFHUB_HOME=/data \
+  -e HFHUB_SECRET="$(openssl rand -hex 32)" \
+  cxzjoy/hfhub:latest
+```
+
+`HFHUB_SECRET` 只生成一次，之后固定不变——它丢了或换掉，已保存的 token 就解不开。
+
+#### Docker Compose
+
+把下面内容存为 `compose.yaml`：
+
+```yaml
+services:
+  hfhub:
+    image: cxzjoy/hfhub:latest
+    container_name: hfhub
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - /data/hfhub:/data
+    environment:
+      HFHUB_HOME: /data
+      HFHUB_SECRET: ${HFHUB_SECRET:?HFHUB_SECRET 必须写入同目录 .env}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/api/state"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+```
+
+同目录写 `.env`，把密钥固定下来：
+
+```bash
+printf 'HFHUB_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+chmod 600 .env
+```
+
+```bash
+docker compose up -d        # 启动
+docker compose logs -f hfhub
+docker compose down         # 停止，数据保留在 /data/hfhub
+```
+
+#### 从源码构建
+
+改过代码或想锁定具体提交时再本地构建：
+
 ```bash
 docker build -t hfhub:latest .
 
 docker run -d --name hfhub --restart unless-stopped \
-  -p 8787:8787 \
+  -p 127.0.0.1:8787:8787 \
   -v /data/hfhub:/data \
   -e HFHUB_SECRET="换成你自己的随机字符串" \
   hfhub:latest
 ```
 
 浏览器打开 `http://127.0.0.1:8787`，先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
+
+> 服务本身没有登录鉴权，默认只绑 `127.0.0.1`。需要从其他机器访问时，请在前面加一层带认证的反向代理。
 
 ## 配置
 
