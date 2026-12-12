@@ -4,7 +4,7 @@ FROM golang:1.23-alpine AS build
 WORKDIR /src
 COPY go.mod ./
 COPY internal/ internal/
-COPY main.go embed.go ./
+COPY *.go ./
 # web 嵌入需要目录存在
 COPY web/ web/
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod
