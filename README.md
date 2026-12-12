@@ -43,7 +43,7 @@ sudo chown 1000:1000 /data/hfhub
 
 ```bash
 docker run -d --name hfhub --restart unless-stopped \
-  -p 127.0.0.1:8787:8787 \
+  -p 0.0.0.0:8787:8787 \
   -v /data/hfhub:/data \
   -e HFHUB_HOME=/data \
   -e HFHUB_SECRET="$(openssl rand -hex 32)" \
@@ -64,7 +64,7 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     ports:
-      - "127.0.0.1:8787:8787"
+      - "0.0.0.0:8787:8787"
     volumes:
       - /data/hfhub:/data
     environment:
@@ -103,15 +103,15 @@ docker compose down         # 停止，数据保留在 /data/hfhub
 docker build -t hfhub:latest .
 
 docker run -d --name hfhub --restart unless-stopped \
-  -p 127.0.0.1:8787:8787 \
+  -p 0.0.0.0:8787:8787 \
   -v /data/hfhub:/data \
   -e HFHUB_SECRET="换成你自己的随机字符串" \
   hfhub:latest
 ```
 
-浏览器打开 `http://127.0.0.1:8787`，先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
+浏览器打开 `http://<服务器IP>:8787`（本机访问用 `http://127.0.0.1:8787`），先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
 
-> 服务本身没有登录鉴权，默认只绑 `127.0.0.1`。需要从其他机器访问时，请在前面加一层带认证的反向代理。
+> 服务本身没有登录鉴权，容器内监听 `0.0.0.0:8787`，端口映射即对外暴露。放在公网机器上时，务必先用防火墙限制来源 IP，或在前置一层带认证的反向代理。
 
 ## 配置
 
