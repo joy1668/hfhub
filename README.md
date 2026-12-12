@@ -62,7 +62,6 @@ services:
     image: cxzjoy/hfhub:latest
     container_name: hfhub
     restart: unless-stopped
-    user: "1000:1000"
     ports:
       - "0.0.0.0:8787:8787"
     volumes:
@@ -75,6 +74,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # 镜像内固定以 uid 1000 运行，所以上面的 chown 1000:1000 仍然必须做
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/api/state"]
       interval: 30s
