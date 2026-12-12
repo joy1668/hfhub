@@ -100,6 +100,7 @@ tr:hover td{background:#FAFBFD}
       <h1>HFHub <span style="color:var(--sub);font-weight:450;font-size:14px">· HuggingFace 存储管理器</span></h1>
       <div class="tag">多令牌 · 多仓库 · 定时同步 · 压缩上传 · 历史压缩</div>
     </div>
+    <a class="btn sm" href="logout" style="margin-left:auto">退出登录</a>
   </header>
 
   <div class="tabs">
@@ -179,7 +180,11 @@ const BASE=(()=>{const p=location.pathname;return p.endsWith("/")?p.slice(0,-1):
 const TOKEN=new URLSearchParams(location.search).get("token")||"";
 const withTok=u=>TOKEN?u+(u.includes("?")?"&":"?")+"token="+encodeURIComponent(TOKEN):u;
 const apiUrl=u=>withTok(BASE+u);
-const api=(u,o)=>fetch(apiUrl(u),o).then(r=>r.json());
+/* 会话过期时后端返回 401 JSON，统一跳回登录页并带上当前地址。 */
+const api=(u,o)=>fetch(apiUrl(u),o).then(r=>{
+  if(r.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);return {}}
+  return r.json()
+});
 let STATE={tokens:[],storages:[],jobs:[]};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast show"+(err?" err":"");
@@ -425,7 +430,9 @@ const Browse={path:"",sid:null,
     const remote=(this.path?this.path+"/":"")+file.name;
     toast(`正在上传 ${file.name}（${fmtSize(file.size)}）…大文件可能较久`);
     const fd=new FormData();fd.append("file",file);fd.append("path",remote);
-    try{const r=await fetch(apiUrl(`/api/storages/${this.sid}/upload`),{method:"POST",body:fd}).then(x=>x.json());
+    try{const r=await fetch(apiUrl(`/api/storages/${this.sid}/upload`),{method:"POST",body:fd}).then(x=>{
+      if(x.status===401){location.href="login?next="+encodeURIComponent(location.pathname);return {}}
+      return x.json()});
       r.ok?(toast("已上传 → "+remote),this.render(this.path)):toast(r.error,true)}
     catch(e){toast("上传失败: "+e,true)}},
   delFile(sid,p){

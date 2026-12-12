@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · HFHub</title>
+<style>
+:root{--bg:#F6F8FB;--card:#FFFFFF;--line:#E4E9F0;--txt:#1A2233;--sub:#5B667A;
+  --blue:#2563EB;--blue-d:#1D4ED8;--red:#DC2626;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.06);}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--txt);font-size:14px;line-height:1.55;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.wrap{width:100%;max-width:400px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px;justify-content:center}
+.brand .logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#2563EB,#7C3AED);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px}
+.brand h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
+.brand .tag{color:var(--sub);font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);padding:28px}
+.card h2{font-size:16px;font-weight:650;margin-bottom:4px}
+.card p.sub{color:var(--sub);font-size:13px;margin-bottom:20px}
+.field{margin-bottom:14px}
+label{display:block;font-size:12.5px;font-weight:550;color:var(--sub);margin-bottom:6px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+  font-size:14px;font-family:inherit;background:#fff;transition:border .15s,box-shadow .15s;color:var(--txt)}
+input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+button{width:100%;padding:10px;border:0;border-radius:9px;background:var(--blue);color:#fff;
+  font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .15s}
+button:hover{background:var(--blue-d)}
+.err{background:#FEF2F2;color:var(--red);border:1px solid #FECACA;border-radius:9px;
+  padding:9px 12px;font-size:13px;margin-bottom:16px}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">HF</div>
+    <div><h1>HFHub</h1><div class="tag">HuggingFace 存储管理器</div></div>
+  </div>
+  <div class="card">
+    <h2>登录</h2>
+    <p class="sub">请输入访问账号和密码</p>
+    {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
+    <form method="post" action="login">
+      <input type="hidden" name="next" value="{{.Next}}">
+      <div class="field">
+        <label for="u">用户名</label>
+        <input id="u" name="username" value="{{.User}}" autocomplete="username" autofocus required>
+      </div>
+      <div class="field">
+        <label for="p">密码</label>
+        <input id="p" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit">进入</button>
+    </form>
+  </div>
+  <div class="foot">登录状态保持 7 天</div>
+</div>
+</body>
+</html>

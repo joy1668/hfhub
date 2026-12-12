@@ -51,8 +51,8 @@ func main() {
 	}
 
 	if *user != "" && *pass != "" {
-		h = basicAuth(h, *user, *pass)
-		log.Printf("已启用访问认证，用户名: %s", *user)
+		h = newAuth(*user, *pass).Handler(h)
+		log.Printf("已启用页面登录认证，用户名: %s", *user)
 	}
 
 	log.Printf("hfhub 已启动: http://%s", *addr)

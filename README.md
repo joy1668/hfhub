@@ -112,9 +112,9 @@ docker run -d --name hfhub --restart unless-stopped \
   hfhub:latest
 ```
 
-浏览器打开 `http://<服务器IP>:8787`（本机访问用 `http://127.0.0.1:8787`），会先弹出登录框，输入设置的账号密码后进入。先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
+浏览器打开 `http://<服务器IP>:8787`（本机访问用 `http://127.0.0.1:8787`），会跳到站内登录页，输入设置的账号密码后进入，登录状态保持 7 天，右上角可「退出登录」。先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
 
-> 认证是 HTTP Basic，浏览器原生弹框，用户名密码以明文随每个请求发送，**务必只经 HTTPS 或内网访问**。监听地址不是回环而又没设账号密码时，程序会直接拒绝启动。
+> 登录成功后下发 HttpOnly 签名 Cookie，密码只在登录那一次表单里传输（经 HTTPS 时走加密传输，反向代理需设置 `X-Forwarded-Proto: https` 才会加 `Secure`）。同一来源连续输错 5 次锁定 5 分钟。监听地址不是回环而又没设账号密码时，程序会直接拒绝启动。
 
 ## 配置
 
