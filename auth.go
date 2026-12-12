@@ -135,10 +135,11 @@ func (a *auth) clearFail(ip string) {
 	a.mu.Unlock()
 }
 
-// safeNext 只允许站内相对路径，防止开放重定向。
+// safeNext 只允许站内相对路径，防止开放重定向。默认 "./" 保证部署在
+// 反向代理子路径下时回跳仍留在该前缀内。
 func safeNext(next string) string {
 	if next == "" || next[0] != '/' || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/login") {
-		return "/"
+		return "./"
 	}
 	return next
 }
@@ -236,7 +237,7 @@ func (a *auth) Handler(next http.Handler) http.Handler {
 			return
 		}
 		target := "login"
-		if n := safeNext(r.URL.RequestURI()); n != "/" {
+		if n := safeNext(r.URL.RequestURI()); n != "./" {
 			target += "?next=" + urlQueryEscape(n)
 		}
 		http.Redirect(w, r, target, http.StatusSeeOther)
