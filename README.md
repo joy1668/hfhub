@@ -41,20 +41,20 @@ sudo chown 1000:1000 /data/hfhub
 
 #### docker run
 
+先用 `openssl rand -hex 32` 生成一个随机串，替换下面命令里的值。这个值只写一次、之后不要改——它丢了或换掉，已保存的 token 就解不开：
+
 ```bash
 docker run -d --name hfhub --restart unless-stopped \
   -p 0.0.0.0:8787:8787 \
   -v /data/hfhub:/data \
   -e HFHUB_HOME=/data \
-  -e HFHUB_SECRET="$(openssl rand -hex 32)" \
+  -e HFHUB_SECRET="换成你自己的随机字符串" \
   cxzjoy/hfhub:latest
 ```
 
-`HFHUB_SECRET` 只生成一次，之后固定不变——它丢了或换掉，已保存的 token 就解不开。
-
 #### Docker Compose
 
-把下面内容存为 `compose.yaml`：
+把下面内容存为 `compose.yaml`，`HFHUB_SECRET` 换成自己的随机串即可，不需要额外准备 `.env`：
 
 ```yaml
 services:
@@ -69,7 +69,8 @@ services:
       - /data/hfhub:/data
     environment:
       HFHUB_HOME: /data
-      HFHUB_SECRET: ${HFHUB_SECRET:?HFHUB_SECRET 必须写入同目录 .env}
+      # 换成自己的随机串（openssl rand -hex 32 的输出），固定不变
+      HFHUB_SECRET: 换成你自己的随机字符串
     cap_drop:
       - ALL
     security_opt:
@@ -82,18 +83,13 @@ services:
       start_period: 10s
 ```
 
-同目录写 `.env`，把密钥固定下来：
-
-```bash
-printf 'HFHUB_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-chmod 600 .env
-```
-
 ```bash
 docker compose up -d        # 启动
 docker compose logs -f hfhub
 docker compose down         # 停止，数据保留在 /data/hfhub
 ```
+
+值里只用 `0-9` 和 `a-f`（hex），避免 `$` 被 compose 当成变量插值。若想改成从 `.env` 注入，把该行写成 `HFHUB_SECRET: ${HFHUB_SECRET:?}` 并在同目录建 `.env` 即可。
 
 #### 从源码构建
 
