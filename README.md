@@ -41,7 +41,7 @@ sudo chown 1000:1000 /data/hfhub
 
 #### docker run
 
-先用 `openssl rand -hex 32` 生成一个随机串，替换下面命令里的值。这个值只写一次、之后不要改——它丢了或换掉，已保存的 token 就解不开：
+`HFHUB_SECRET` 用 `openssl rand -hex 32` 生成一个随机串替换，只写一次、之后不要改——它丢了或换掉，已保存的 token 就解不开。`HFHUB_USER` / `HFHUB_PASSWORD` 是页面登录用的账号密码，监听到 `0.0.0.0` 时必须设置，否则拒绝启动：
 
 ```bash
 docker run -d --name hfhub --restart unless-stopped \
@@ -49,6 +49,8 @@ docker run -d --name hfhub --restart unless-stopped \
   -v /data/hfhub:/data \
   -e HFHUB_HOME=/data \
   -e HFHUB_SECRET="换成你自己的随机字符串" \
+  -e HFHUB_USER=admin \
+  -e HFHUB_PASSWORD="换成你自己的登录密码" \
   cxzjoy/hfhub:latest
 ```
 
@@ -70,13 +72,16 @@ services:
       HFHUB_HOME: /data
       # 换成自己的随机串（openssl rand -hex 32 的输出），固定不变
       HFHUB_SECRET: 换成你自己的随机字符串
+      # 页面登录账号密码
+      HFHUB_USER: admin
+      HFHUB_PASSWORD: 换成你自己的登录密码
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     # 镜像内固定以 uid 1000 运行，所以上面的 chown 1000:1000 仍然必须做
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/api/state"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/health"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -102,12 +107,14 @@ docker run -d --name hfhub --restart unless-stopped \
   -p 0.0.0.0:8787:8787 \
   -v /data/hfhub:/data \
   -e HFHUB_SECRET="换成你自己的随机字符串" \
+  -e HFHUB_USER=admin \
+  -e HFHUB_PASSWORD="换成你自己的登录密码" \
   hfhub:latest
 ```
 
-浏览器打开 `http://<服务器IP>:8787`（本机访问用 `http://127.0.0.1:8787`），先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
+浏览器打开 `http://<服务器IP>:8787`（本机访问用 `http://127.0.0.1:8787`），会先弹出登录框，输入设置的账号密码后进入。先到「访问令牌」添加一个 [HuggingFace token](https://huggingface.co/settings/tokens)（fine-grained，含 repo write 权限），再到「仓库」添加或一键导入仓库。
 
-> 服务本身没有登录鉴权，容器内监听 `0.0.0.0:8787`，端口映射即对外暴露。放在公网机器上时，务必先用防火墙限制来源 IP，或在前置一层带认证的反向代理。
+> 认证是 HTTP Basic，浏览器原生弹框，用户名密码以明文随每个请求发送，**务必只经 HTTPS 或内网访问**。监听地址不是回环而又没设账号密码时，程序会直接拒绝启动。
 
 ## 配置
 
@@ -115,6 +122,8 @@ docker run -d --name hfhub --restart unless-stopped \
 |---|---|
 | `HFHUB_HOME` | 配置目录，存放 `config.json`；默认为二进制所在目录 |
 | `HFHUB_SECRET` | 凭据加密密钥派生源。**一经使用不可更换**——换掉后旧 token 解不开（会表现为 401），只能删除重新添加 |
+| `HFHUB_USER` | 页面登录用户名，可被 `-user` 覆盖 |
+| `HFHUB_PASSWORD` | 页面登录密码，可被 `-password` 覆盖；监听非回环地址时必填 |
 
 `config.json` 含全部 token（密文）/ 存储 / 任务，`VOLUME /data` 已声明，挂载即可持久化。容器内以 uid 1000（非 root）运行，挂载目录属主需为 `1000:1000`。
 
