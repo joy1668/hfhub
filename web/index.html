@@ -90,6 +90,27 @@ tr:hover td{background:#FAFBFD}
 .stat .box .l{font-size:12px;color:var(--sub);margin-top:2px}
 .code{background:#0F172A;color:#E2E8F0;border-radius:8px;padding:10px 12px;font-size:12px;
   font-family:ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+/* 传输进度面板 */
+.xfers{position:fixed;left:20px;bottom:20px;width:360px;max-height:56vh;overflow-y:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 12px 32px rgba(15,23,42,.18);z-index:80;display:none}
+.xfers.show{display:block}
+.xfers .hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
+  border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--sub)}
+.xfers .hd button{border:0;background:none;color:var(--sub);cursor:pointer;font-size:12px}
+.xf{padding:10px 14px;border-bottom:1px solid #EEF2F6}
+.xf:last-child{border-bottom:0}
+.xf .nm{font-size:12.5px;font-weight:550;word-break:break-all;margin-bottom:5px}
+.xf .nm .st{font-weight:500;color:var(--sub);font-size:11.5px;margin-left:6px}
+.xf .bar{height:6px;background:#EEF2F6;border-radius:99px;overflow:hidden}
+.xf .bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width .18s linear}
+.xf .bar .ind{width:35%;animation:slide 1.1s infinite}
+.xf.done .bar i{background:var(--green)}
+.xf.err .bar i{background:var(--red)}
+.xf .meta{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:4px}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.row .dlzip{opacity:0;color:var(--blue);border:0;background:none;cursor:pointer;font-size:12px}
+.row:hover .dlzip{opacity:1}
 </style>
 </head>
 <body>
@@ -139,13 +160,13 @@ tr:hover td{background:#FAFBFD}
       <div class="row" style="display:flex;gap:10px;margin-bottom:14px">
         <select id="browseStorage" onchange="Browse.load()" style="flex:0 0 260px;padding:8px 11px;border:1px solid var(--line);border-radius:8px"></select>
         <button class="btn" onclick="Browse.openUpload()">上传文件</button>
+        <button class="btn" onclick="Browse.openUploadFolder()">上传文件夹</button>
+        <button class="btn" onclick="Browse.downloadFolderHere()">下载当前目录(zip)</button>
         <button class="btn" onclick="Browse.openMkdir()">新建文件夹</button>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);cursor:pointer;margin-left:8px" title="私有仓库直连会因无鉴权失败，自动改走中转">
-          <input type="checkbox" id="directDl" style="accent-color:var(--blue)">下载直连 HF（不占服务器流量）
-        </label>
         <button class="btn" onclick="Browse.squash()" style="margin-left:auto;color:var(--amber);border-color:#FDE68A">历史压缩（不可逆）</button>
       </div>
-      <input type="file" id="uploadFile" style="display:none" onchange="Browse.doUpload(this)">
+      <input type="file" id="uploadFile" multiple style="display:none" onchange="Xfer.pickFiles(this)">
+      <input type="file" id="uploadDir" webkitdirectory multiple style="display:none" onchange="Xfer.pickDir(this)">
       <div class="crumbs" id="browseCrumbs"></div>
       <div class="tree" id="browseTree"></div>
     </div>
@@ -167,6 +188,7 @@ tr:hover td{background:#FAFBFD}
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
+<div class="xfers" id="xfers"><div class="hd"><span>传输进度</span><button onclick="Xfer.clear()">清除已完成</button></div><div id="xfList"></div></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -382,6 +404,138 @@ function renderJobs(){
     </td></tr>`}).join("")+"</table>";
 }
 
+/* ---------- transfer（上传/下载进度） ---------- */
+const Xfer={
+  items:new Map(),// id -> {name,remote,phase,done,total,err,finished,node}
+  /* 面板与单条进度节点 */
+  ensure(){const p=$("#xfers");p.classList.add("show")},
+  node(id,name,size){
+    const d=document.createElement("div");d.className="xf";
+    d.innerHTML=`<div class="nm">${esc(name)}<span class="st">准备中</span></div>
+      <div class="bar"><i></i></div>
+      <div class="meta"><span class="pct">0%</span><span class="sz">${fmtSize(size)}</span></div>`;
+    $("#xfList").appendChild(d);
+    return d;
+  },
+  add(id,name,size,remote){
+    const it={id,name,size:size||0,remote,phase:"准备中",done:0,total:size||0,err:"",finished:false};
+    it.node=this.node(id,name,size);
+    this.items.set(id,it);this.ensure();
+    return it;
+  },
+  update(id,patch){
+    const it=this.items.get(id);if(!it)return;
+    Object.assign(it,patch);
+    const n=it.node;if(!n)return;
+    const total=it.total||it.size||0,done=Math.min(it.done||0,total||0);
+    const pct=total?Math.round(done*100/total):(it.finished?100:0);
+    const bar=n.querySelector(".bar");const fill=bar.querySelector("i");
+    if(it.phase==="失败"||it.phase==="错误"){n.classList.add("err");n.classList.remove("done")}
+    else if(it.finished||it.phase==="完成"&&pct>=100){n.classList.add("done")}
+    if(!total&&!it.finished){fill.className="ind"}else{fill.className=""}
+    if(total||it.finished)fill.style.width=pct+"%";
+    n.querySelector(".st").textContent=it.phase||"";
+    n.querySelector(".pct").textContent=it.finished&&it.phase==="完成"?"完成":(total?pct+"%":"");
+    n.querySelector(".sz").textContent=total?`${fmtSize(done)} / ${fmtSize(total)}`:fmtSize(done);
+    if(it.err){n.querySelector(".sz").textContent=it.err}
+  },
+  done(id,phase){this.update(id,{finished:true,phase:phase||"完成",done:this.items.get(id)?.total||this.items.get(id)?.size})},
+  fail(id,msg){this.update(id,{finished:true,phase:"失败",err:msg||"失败"})},
+  clear(){
+    for(const [id,it] of [...this.items]){if(it.finished){it.node?.remove();this.items.delete(id)}}
+    if(!this.items.size)$("#xfers").classList.remove("show");
+  },
+  /* 选文件 / 选文件夹 */
+  pickFiles(input){const fs=[...input.files];input.value="";if(!fs.length)return;this.enqueue(fs.map(f=>({file:f,rel:f.name})))},
+  pickDir(input){const fs=[...input.files];input.value="";if(!fs.length)return;
+    // webkitRelativePath 形如 "根目录/子/文件"
+    this.enqueue(fs.map(f=>({file:f,rel:f.webkitRelativePath||f.name})))},
+  queue:[],busy:false,
+  enqueue(list){if(!Browse.sid)return toast("请先选择仓库",true);
+    this.queue.push(...list);if(!this.busy)this.pump()},
+  async pump(){
+    this.busy=true;
+    while(this.queue.length){
+      const job=this.queue.shift();
+      try{await this.uploadOne(job)}catch(e){toast("上传失败: "+e,true)}
+    }
+    this.busy=false;
+    Browse.render(Browse.path);
+  },
+  /* 单文件上传：XHR 显示 浏览器→服务器，服务端→HF 走轮询 */
+  uploadOne({file,rel}){
+    const sid=Browse.sid;
+    const remote=(Browse.path?Browse.path+"/":"")+rel.replace(/^\/+/,"");
+    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
+    this.add(id,rel,file.size,remote);
+    return new Promise(resolve=>{
+      const fd=new FormData();
+      fd.append("file",file);
+      fd.append("path",remote);
+      fd.append("progress_id",id);
+      const xhr=new XMLHttpRequest();
+      xhr.open("POST",apiUrl(`/api/storages/${sid}/upload`));
+      let pollTimer=null,lastDone=-1,same=0;
+      const stopPoll=()=>{if(pollTimer){clearInterval(pollTimer);pollTimer=null}};
+      const startPoll=()=>{
+        stopPoll();
+        pollTimer=setInterval(async()=>{
+          try{
+            const r=await api(`/api/storages/${sid}/progress?id=${encodeURIComponent(id)}`);
+            if(!r||!r.ok)return;
+            const x=r.result;
+            if(x.phase){this.update(id,{phase:x.phase,total:x.total||file.size,done:x.done})}
+            if(x.finished)stopPoll();
+          }catch(e){/* 轮询失败忽略，下次再试 */}
+        },400);
+      };
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)this.update(id,{phase:"接收",done:e.loaded,total:e.total})};
+      xhr.upload.onload=()=>{this.update(id,{phase:"上传到 HF",done:0,total:file.size});startPoll()};
+      xhr.onload=()=>{
+        stopPoll();
+        if(xhr.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);resolve();return}
+        let r={};try{r=JSON.parse(xhr.responseText||"{}")}catch(e){}
+        r.ok?this.done(id,"完成"):this.fail(id,r.error||("HTTP "+xhr.status));
+        resolve();
+      };
+      xhr.onerror=()=>{stopPoll();this.fail(id,"网络错误");resolve()};
+      xhr.send(fd);
+    });
+  },
+  /* 流式下载并显示进度：下载完成后再触发保存 */
+  async download(url,name,size){
+    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
+    const it=this.add(id,name,size||0);
+    try{
+      const res=await fetch(url);
+      if(res.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);it.node?.remove();this.items.delete(id);return}
+      const ct=(res.headers.get("Content-Type")||"");
+      if(!res.ok||ct.includes("application/json")){
+        let msg="下载失败";try{const j=await res.json();msg=j.error||msg}catch(e){}
+        this.fail(id,msg);toast(msg,true);return}
+      const cd=res.headers.get("Content-Disposition")||"";
+      const m=/filename\*=UTF-8''([^;]+)/.exec(cd);
+      if(m){try{name=decodeURIComponent(m[1])}catch(e){}}
+      const total=Number(res.headers.get("Content-Length"))||size||0;
+      this.update(id,{total});
+      const reader=res.body.getReader();const chunks=[];let done=0;
+      for(;;){
+        const {done:fin,value}=await reader.read();
+        if(fin)break;
+        chunks.push(value);done+=value.length;
+        this.update(id,{done,phase:"下载"});
+      }
+      const blob=new Blob(chunks,{type:ct||"application/octet-stream"});
+      const a=document.createElement("a");
+      const u=URL.createObjectURL(blob);
+      a.href=u;a.download=name||"download";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),15000);
+      this.update(id,{done:total||done,total:total||done});this.done(id,"完成");
+    }catch(e){this.fail(id,"下载失败: "+e);toast("下载失败: "+e,true)}
+  }
+};
+
 /* ---------- browse ---------- */
 const Browse={path:"",sid:null,
   openWith(id){document.querySelector('[data-tab="browse"]').click();$("#browseStorage").value=id;this.load()},
@@ -401,28 +555,36 @@ const Browse={path:"",sid:null,
         const full=e.path.replace(/'/g,"\\'");
         const d=Browse.sid;
         const delBtn=`<button class="del" onclick="Browse.delFile('${d}','${full}')">删除</button>`;
-        if(e.type==="directory")return `<div class="row" onclick="Browse.render('${full}')">📁 ${esc(name)}<span class="sz"></span></div>`;
+        if(e.type==="directory"){
+          const dn=esc(name);
+          return `<div class="row" onclick="Browse.render('${full}')">📁 ${dn}
+            <span class="sz"></span>
+            <button class="dlzip" onclick="event.stopPropagation();Browse.downloadFolder('${d}','${full}','${dn}')">打包下载</button></div>`}
         const meta=e.lfs?` <span class="pill n">LFS</span>`:"";
+        const sz=e.lfs?.size??e.size;
         return `<div class="row" onclick="Browse.openLink('${full}')">📄 ${esc(name)}${meta}
-          <span class="sz">${fmtSize(e.lfs?.size??e.size)} · ${fmtTime(e.lastCommit?.date)}</span>
-          <button class="del" style="color:var(--blue);opacity:1" onclick="event.stopPropagation();Browse.download('${d}','${full}')">下载</button>${delBtn}</div>`;
+          <span class="sz">${fmtSize(sz)} · ${fmtTime(e.lastCommit?.date)}</span>
+          <button class="del" style="color:var(--blue);opacity:1" onclick="event.stopPropagation();Browse.download('${d}','${full}',${sz||0})">下载</button>${delBtn}</div>`;
       }).join("")},
   openLink(p){const s=STATE.storages.find(x=>x.id===this.sid)||{};
     const base=s.repo_type==="model"?(s.endpoint||"https://huggingface.co")+"/"+s.repo_id
       :(s.endpoint||"https://huggingface.co")+"/"+s.repo_type+"s/"+s.repo_id;
     window.open(`${base}/blob/${s.revision}/${p}`,"_blank")},
-  download(sid,p){const s=STATE.storages.find(x=>x.id===sid)||{};
-    const direct=$("#directDl")?.checked||s.direct_dl;
-    if(direct&&!s.private){
-      const base=s.repo_type==="model"?(s.endpoint||"https://huggingface.co")+"/"+s.repo_id
-        :(s.endpoint||"https://huggingface.co")+"/"+s.repo_type+"s/"+s.repo_id;
-      window.open(`${base}/resolve/${s.revision}/${p.split("/").map(encodeURIComponent).join("/")}`,"_blank");
-    }else{
-      if(direct&&s.private)toast("私有仓库直连无法鉴权，已走服务端中转");
-      window.open(apiUrl(`/api/storages/${sid}/download?path=${encodeURIComponent(p)}`),"_blank");
-    }},
+  /* 文件下载：始终走服务端代理，以便流式显示进度 */
+  download(sid,p,size){
+    Xfer.download(apiUrl(`/api/storages/${sid}/download?path=${encodeURIComponent(p)}`),p.split("/").pop(),size)},
+  /* 目录打包下载 zip，同样流式显示进度 */
+  downloadFolder(sid,dir,name){
+    if(!sid){toast("请先选择仓库",true);return}
+    Xfer.download(apiUrl(`/api/storages/${sid}/zip?path=${encodeURIComponent(dir||"")}`),(name||"archive")+".zip",0)},
   openUpload(){if(!this.sid)return toast("请先选择仓库",true);
     const f=$("#uploadFile");f.value="";f.click()},
+  openUploadFolder(){if(!this.sid)return toast("请先选择仓库",true);
+    const f=$("#uploadDir");f.value="";f.click()},
+  /* 下载当前所在目录（工具栏按钮） */
+  downloadFolderHere(){if(!this.sid)return toast("请先选择仓库",true);
+    const name=this.path?this.path.split("/").pop():STATE.storages.find(s=>s.id===this.sid)?.repo_id||"repo";
+    this.downloadFolder(this.sid,this.path,name)},
   openMkdir(){if(!this.sid)return toast("请先选择仓库",true);
     modal(`<h3>新建文件夹（当前目录）</h3><div class="form">
     <div><label>文件夹名</label><input id="mkDir" placeholder="例如 backup"></div>
@@ -434,15 +596,6 @@ const Browse={path:"",sid:null,
     const r=await api(`/api/storages/${this.sid}/mkdir`,{method:"POST",
       headers:{"Content-Type":"application/json"},body:JSON.stringify({path:remote})});
     r.ok?(toast("已创建 "+remote),closeModal(),this.render(this.path)):toast(r.error,true)},
-  async doUpload(input){const file=input.files[0];if(!file)return;
-    const remote=(this.path?this.path+"/":"")+file.name;
-    toast(`正在上传 ${file.name}（${fmtSize(file.size)}）…大文件可能较久`);
-    const fd=new FormData();fd.append("file",file);fd.append("path",remote);
-    try{const r=await fetch(apiUrl(`/api/storages/${this.sid}/upload`),{method:"POST",body:fd}).then(x=>{
-      if(x.status===401){location.href="login?next="+encodeURIComponent(location.pathname);return {}}
-      return x.json()});
-      r.ok?(toast("已上传 → "+remote),this.render(this.path)):toast(r.error,true)}
-    catch(e){toast("上传失败: "+e,true)}},
   delFile(sid,p){
     Browse._del={sid,p};
     modal(`<h3>删除文件</h3>

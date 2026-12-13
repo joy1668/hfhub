@@ -21,10 +21,11 @@ type Server struct {
 	Sched   *sched.Scheduler
 	Runner  *syncer.Runner
 	mux     *http.ServeMux
+	prog    *progressStore
 }
 
 func New(st *store.Store, sc *sched.Scheduler, r *syncer.Runner) *Server {
-	s := &Server{St: st, Sched: sc, Runner: r, mux: http.NewServeMux()}
+	s := &Server{St: st, Sched: sc, Runner: r, mux: http.NewServeMux(), prog: newProgressStore()}
 	s.routes()
 	return s
 }
@@ -46,6 +47,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/storages/{id}/squash", s.handleStorageSquash)
 	s.mux.HandleFunc("GET /api/storages/{id}/tree", s.handleStorageTree)
 	s.mux.HandleFunc("GET /api/storages/{id}/download", s.handleFileDownload)
+	s.mux.HandleFunc("GET /api/storages/{id}/zip", s.handleFolderZip)
+	s.mux.HandleFunc("GET /api/storages/{id}/progress", s.handleProgress)
 	s.mux.HandleFunc("POST /api/storages/{id}/upload", s.handleFileUpload)
 	s.mux.HandleFunc("POST /api/storages/{id}/mkdir", s.handleMkdir)
 	s.mux.HandleFunc("DELETE /api/storages/{id}/file", s.handleFileDelete)
@@ -273,39 +276,6 @@ func (s *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, okResp{OK: true, Result: map[string]string{"path": dir}})
-}
-
-// handleFileDownload 代理下载远端文件（私有仓库也走这里，流式转发）
-func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request) {
-	st := s.St.GetStorage(r.PathValue("id"))
-	if st == nil {
-		writeJSON(w, 404, okResp{OK: false, Error: "storage 不存在"})
-		return
-	}
-	const maxUpload = 5 << 30 // 5GB
-	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
-	f, _, err := r.FormFile("file")
-	if err != nil {
-		writeJSON(w, 400, okResp{OK: false, Error: "multipart 字段 file 必填: " + err.Error()})
-		return
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		writeJSON(w, 400, okResp{OK: false, Error: "读取上传内容失败: " + err.Error()})
-		return
-	}
-	remote := strings.Trim(r.FormValue("path"), "/")
-	if remote == "" {
-		remote = "uploads/" + time.Now().Format("20060102-150405")
-	}
-	token, _ := s.St.TokenValue(st.TokenID)
-	c := hf.New(st.Endpoint, st.RepoType, st.RepoID, st.Revision, token)
-	if err := c.UploadFile(remote, data); err != nil {
-		writeJSON(w, 200, okResp{OK: false, Error: err.Error()})
-		return
-	}
-	writeJSON(w, 200, okResp{OK: true, Result: map[string]string{"path": remote}})
 }
 
 // handleTokenRepos 列出 token 账号名下全部 HF 仓库（供一键导入为存储）

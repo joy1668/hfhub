@@ -353,63 +353,77 @@ func Sha256Hex(data []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// UploadFile 上传单个文件（自动选 regular / lfs 路径）
-func (c *Client) UploadFile(path string, content []byte) error {
-	// 判定模式；sample 必填（取内容前 128B，服务端用它做 NDJSON 校验）
-	sample := string(content)
-	if len(sample) > 128 {
-		sample = sample[:128]
-	}
-	pre, err := c.Preupload([]PreuploadFile{{Path: path, Sample: sample, Size: int64(len(content))}})
+// UploadMode 询问单个文件该走 regular 还是 lfs。
+// sample 是内容前 128 字节（空文件传 ""），size 是总字节数。
+func (c *Client) UploadMode(path, sample string, size int64) (string, error) {
+	pre, err := c.Preupload([]PreuploadFile{{Path: path, Sample: sample, Size: size}})
 	if err != nil {
-		return fmt.Errorf("preupload: %w", err)
+		return "", fmt.Errorf("preupload: %w", err)
 	}
-	mode := "regular"
-	if len(pre.Files) > 0 {
-		mode = pre.Files[0].UploadMode
+	if len(pre.Files) > 0 && pre.Files[0].UploadMode != "" {
+		return pre.Files[0].UploadMode, nil
 	}
+	return "regular", nil
+}
 
-	if mode == "lfs" {
-		oid := Sha256Hex(content)
-		obj, err := c.LfsBatch(oid, int64(len(content)))
-		if err != nil {
-			return fmt.Errorf("lfs batch: %w", err)
-		}
-		if obj.Actions != nil && obj.Actions.Upload != nil {
-			up := obj.Actions.Upload
-			req, err := http.NewRequest("PUT", up.Href, bytes.NewReader(content))
-			if err != nil {
-				return err
-			}
-			req.ContentLength = int64(len(content))
-			for k, v := range up.Header {
-				req.Header.Set(k, v)
-			}
-			res, err := c.HTTP.Do(req)
-			if err != nil {
-				return fmt.Errorf("lfs put: %w", err)
-			}
-			io.Copy(io.Discard, res.Body)
-			res.Body.Close()
-			if res.StatusCode >= 300 {
-				return fmt.Errorf("lfs put %d", res.StatusCode)
-			}
-		}
-		// 已存在的对象（无 upload action）直接落 lfsFile 指针
-		return c.commitLfs(path, oid, int64(len(content)))
-	}
-
-	// regular：base64 内联
+// UploadRegular 以 base64 内联方式提交小文件
+func (c *Client) UploadRegular(path string, content []byte) error {
 	b64 := base64.StdEncoding.EncodeToString(content)
-	_, err = c.Commit([]CommitOp{{
+	_, err := c.Commit([]CommitOp{{
 		Key: "file",
 		Value: map[string]any{
 			"path":     path,
 			"content":  b64,
 			"encoding": "base64",
 		},
-	}}, "Upload " + path)
+	}}, "Upload "+path)
 	return err
+}
+
+// UploadLfsStream 先拿预签名地址把内容流式 PUT 到 CDN，再落 lfsFile 指针。
+// r 从当前位置读满 size 字节即可，调用方可包一层进度 reader。
+func (c *Client) UploadLfsStream(path, oid string, size int64, r io.Reader) error {
+	obj, err := c.LfsBatch(oid, size)
+	if err != nil {
+		return fmt.Errorf("lfs batch: %w", err)
+	}
+	if obj.Actions != nil && obj.Actions.Upload != nil {
+		up := obj.Actions.Upload
+		req, err := http.NewRequest("PUT", up.Href, r)
+		if err != nil {
+			return err
+		}
+		req.ContentLength = size
+		for k, v := range up.Header {
+			req.Header.Set(k, v)
+		}
+		res, err := c.HTTP.Do(req)
+		if err != nil {
+			return fmt.Errorf("lfs put: %w", err)
+		}
+		io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+		if res.StatusCode >= 300 {
+			return fmt.Errorf("lfs put %d", res.StatusCode)
+		}
+	}
+	return c.commitLfs(path, oid, size)
+}
+
+// UploadFile 上传单个文件（整块内容在内存，自动选 regular / lfs 路径）
+func (c *Client) UploadFile(path string, content []byte) error {
+	sample := string(content)
+	if len(sample) > 128 {
+		sample = sample[:128]
+	}
+	mode, err := c.UploadMode(path, sample, int64(len(content)))
+	if err != nil {
+		return err
+	}
+	if mode == "lfs" {
+		return c.UploadLfsStream(path, Sha256Hex(content), int64(len(content)), bytes.NewReader(content))
+	}
+	return c.UploadRegular(path, content)
 }
 
 func (c *Client) commitLfs(path, oid string, size int64) error {
