@@ -78,8 +78,9 @@ tr:hover td{background:#FAFBFD}
 .tree{font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .tree .row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:7px;cursor:pointer}
 .tree .row:hover{background:#F1F5F9}
-.tree .row .sz{color:var(--sub);font-size:12px;margin-left:auto}
-.tree .del{opacity:0;color:var(--red);border:0;background:none;cursor:pointer;font-size:12px}
+.tree .fname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .row .sz{color:var(--sub);font-size:12px;margin-left:auto;flex:0 0 auto}
+.tree .del{opacity:0;color:var(--red);border:0;background:none;cursor:pointer;font-size:12px;flex:0 0 auto}
 .tree .row:hover .del{opacity:1}
 .crumbs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
 .crumbs a{cursor:pointer}
@@ -96,7 +97,8 @@ tr:hover td{background:#FAFBFD}
   box-shadow:0 12px 32px rgba(15,23,42,.18);z-index:80;display:none}
 .xfers.show{display:block}
 .xfers .hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
-  border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--sub)}
+  border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--sub);
+  cursor:pointer;user-select:none}
 .xfers .hd button{border:0;background:none;color:var(--sub);cursor:pointer;font-size:12px}
 .xf{padding:10px 14px;border-bottom:1px solid #EEF2F6}
 .xf:last-child{border-bottom:0}
@@ -111,6 +113,67 @@ tr:hover td{background:#FAFBFD}
 @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
 .row .dlzip{opacity:0;color:var(--blue);border:0;background:none;cursor:pointer;font-size:12px}
 .row:hover .dlzip{opacity:1}
+/* 工具栏与操作区（勿用 .bar：那是进度条的类名） */
+.toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.toolbar select{flex:0 0 260px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;
+  font-size:13.5px;font-family:inherit;background:#fff;color:var(--txt);max-width:100%}
+.toolbar .spacer{margin-left:auto}
+.xfers .hd .cnt{font-weight:500;color:var(--sub)}
+.xfers.collapsed #xfList{display:none}
+.xf .retry{margin-left:8px;border:0;background:none;color:var(--blue);cursor:pointer;
+  font-size:11px;text-decoration:underline;padding:0}
+/* 窄屏卡片化表格 + 自适应布局 */
+@media (max-width:720px){
+  .container{padding:14px 12px 48px}
+  header{gap:10px;flex-wrap:wrap}
+  header h1{font-size:17px}
+  header h1 span{display:none}
+  .tabs{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{padding:8px 14px;white-space:nowrap}
+  .card{padding:14px}
+  .stat .box{flex:1 1 45%;min-width:0}
+  .toolbar{gap:8px}
+  .toolbar select{flex:1 1 100%}
+  .toolbar .btn{flex:1 1 auto;justify-content:center}
+  .toolbar .spacer{margin-left:0}
+  .form .row{grid-template-columns:1fr}
+  .modal-bg{padding:0;align-items:flex-end}
+  .modal{max-width:none;border-radius:16px 16px 0 0;padding:18px;max-height:88vh}
+  .modal .acts{position:sticky;bottom:-18px;background:#fff;padding:12px 0 0;margin-top:14px}
+  /* 表格转卡片 */
+  table,tbody,tr,td,th{display:block}
+  thead{display:none}
+  tr{margin-bottom:12px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  tr:last-child{margin-bottom:0}
+  tr:hover td{background:transparent}
+  td{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border:0;border-bottom:1px dashed #EEF2F6;padding:7px 0}
+  td:last-child{border-bottom:0}
+  td::before{content:attr(data-label);color:var(--sub);font-size:11.5px;font-weight:600;
+    flex:0 0 68px;text-transform:uppercase;letter-spacing:.03em}
+  td[data-label=""]::before{display:none}
+  td>.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  td.mono,td .mono{word-break:break-all}
+  /* 树行：文件名占首行，操作按钮第二行，大小与时间第三行 */
+  .tree .del,.tree .row .dlzip{opacity:1}
+  .tree .row{flex-wrap:wrap;gap:6px 10px;padding:10px}
+  .tree .fname{flex:1 1 100%;order:0;white-space:normal;word-break:break-all}
+  .tree .row .sz{margin-left:0;flex:1 1 100%;order:2;white-space:normal;font-size:11.5px}
+  .tree .row .dlzip,.tree .row .del{order:3}
+  /* 进度面板铺满底部 */
+  .xfers{left:0;right:0;bottom:0;width:auto;border-radius:14px 14px 0 0;max-height:46vh}
+  .toast{left:12px;right:12px;bottom:12px;max-width:none}
+  .crumbswrap{overflow-x:auto}
+}
+@media (max-width:400px){
+  /* 极窄屏仍保持 2 列，避免四张统计卡把首屏撑满 */
+  .stat .box{flex:1 1 calc(50% - 5px)}
+  .btn{font-size:12.5px;padding:7px 11px}
+  /* 5 个 tab 在 360px 下要能一次排开，缩小内边距与字号 */
+  .tabs{gap:2px;padding:3px}
+  .tabs button{padding:7px 9px;font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -121,7 +184,7 @@ tr:hover td{background:#FAFBFD}
       <h1>HFHub <span style="color:var(--sub);font-weight:450;font-size:14px">· HuggingFace 存储管理器</span></h1>
       <div class="tag">多令牌 · 多仓库 · 定时同步 · 压缩上传 · 历史压缩</div>
     </div>
-    <a class="btn sm" href="logout" style="margin-left:auto">退出登录</a>
+    <a class="btn sm" id="logoutLink" href="./logout" style="margin-left:auto">退出登录</a>
   </header>
 
   <div class="tabs">
@@ -157,17 +220,18 @@ tr:hover td{background:#FAFBFD}
   <div id="tab-browse" style="display:none">
     <div class="card">
       <h2>文件浏览</h2>
-      <div class="row" style="display:flex;gap:10px;margin-bottom:14px">
-        <select id="browseStorage" onchange="Browse.load()" style="flex:0 0 260px;padding:8px 11px;border:1px solid var(--line);border-radius:8px"></select>
+      <div class="toolbar">
+        <select id="browseStorage" onchange="Browse.load()"></select>
         <button class="btn" onclick="Browse.openUpload()">上传文件</button>
         <button class="btn" onclick="Browse.openUploadFolder()">上传文件夹</button>
         <button class="btn" onclick="Browse.downloadFolderHere()">下载当前目录(zip)</button>
         <button class="btn" onclick="Browse.openMkdir()">新建文件夹</button>
-        <button class="btn" onclick="Browse.squash()" style="margin-left:auto;color:var(--amber);border-color:#FDE68A">历史压缩（不可逆）</button>
+        <button class="btn" onclick="Browse.render(Browse.path)">刷新</button>
+        <button class="btn spacer" onclick="Browse.squash()" style="color:var(--amber);border-color:#FDE68A">历史压缩（不可逆）</button>
       </div>
       <input type="file" id="uploadFile" multiple style="display:none" onchange="Xfer.pickFiles(this)">
       <input type="file" id="uploadDir" webkitdirectory multiple style="display:none" onchange="Xfer.pickDir(this)">
-      <div class="crumbs" id="browseCrumbs"></div>
+      <div class="crumbswrap"><div class="crumbs" id="browseCrumbs"></div></div>
       <div class="tree" id="browseTree"></div>
     </div>
   </div>
@@ -188,7 +252,7 @@ tr:hover td{background:#FAFBFD}
 
 <div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
-<div class="xfers" id="xfers"><div class="hd"><span>传输进度</span><button onclick="Xfer.clear()">清除已完成</button></div><div id="xfList"></div></div>
+<div class="xfers" id="xfers"><div class="hd" onclick="Xfer.toggle()"><span>传输进度 <span class="cnt"></span></span><button onclick="event.stopPropagation();Xfer.clear()">清除已完成</button></div><div id="xfList"></div></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -202,13 +266,34 @@ const BASE=(()=>{const p=location.pathname;return p.endsWith("/")?p.slice(0,-1):
 const TOKEN=new URLSearchParams(location.search).get("token")||"";
 const withTok=u=>TOKEN?u+(u.includes("?")?"&":"?")+"token="+encodeURIComponent(TOKEN):u;
 const apiUrl=u=>withTok(BASE+u);
-/* 会话过期时后端返回 401 JSON，统一跳回登录页并带上当前地址。 */
-const api=(u,o)=>fetch(apiUrl(u),o).then(r=>{
-  if(r.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);return {}}
-  return r.json()
+/* 登录页地址与回跳参数。next 用相对登录页的路径，根部署与反代前缀部署都成立
+   （绝对路径会丢掉前缀）。 */
+const loginHref=()=>{const rest=(location.pathname+location.search).slice(BASE.length).replace(/^\//,"");
+  return "./login?next="+encodeURIComponent(rest)};
+/* 会话过期时后端返回 401 JSON，统一跳回登录页并带上当前地址；其它非 JSON
+   响应（代理 5xx 页面等）统一成 {ok:false,error}，避免上层因解析异常中断。 */
+const api=(u,o)=>fetch(apiUrl(u),o).then(async r=>{
+  if(r.status===401){location.href=loginHref();return {ok:false,error:"未登录"}}
+  const ct=r.headers.get("Content-Type")||"";
+  if(!ct.includes("application/json")){
+    const text=await r.text().catch(()=> "");
+    return {ok:false,error:r.ok?("响应格式异常: "+text.slice(0,120)):("HTTP "+r.status)};
+  }
+  try{return await r.json()}catch(e){return {ok:false,error:"响应解析失败"}}
 });
 let STATE={tokens:[],storages:[],jobs:[]};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* 把任意字符串安全嵌入 HTML 属性内的 JS 单引号字面量（onclick="f('...')"）。
+   返回带引号的字面量；先做 JS 转义再 HTML 属性转义，路径里的引号/尖括号/&
+   都不会截断属性或注入，浏览器还原属性值后仍是合法 JS 字面量。 */
+const lit=s=>"'"+String(s??"")
+  .replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/\r/g,"\\r").replace(/\n/g,"\\n")
+  .replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"'";
+/* 仓库显示名：label 为空时回退到 repo_id，下拉里避免出现「 · repo」这种空名。 */
+const stName=s=>s.label||s.repo_id;
+const stOpt=s=>esc(stName(s))+(s.label?" · "+esc(s.repo_id):"");
+/* 只在内容变化时写 DOM，避免 10s 轮询重绘造成闪烁和选中态丢失。 */
+function setHTML(el,html){if(el&&el._h!==html){el.innerHTML=html;el._h=html}}
 function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast show"+(err?" err":"");
   clearTimeout(t._h);t._h=setTimeout(()=>t.className="toast",3200)}
 function fmtSize(n){if(n==null)return"";const u=["B","KB","MB","GB","TB"];let i=0;
@@ -226,7 +311,12 @@ function modal(html){$("#modalBox").innerHTML=html;$("#modalBg").classList.add("
 function closeModal(){$("#modalBg").classList.remove("show")}
 $("#modalBg").onclick=e=>{if(e.target.id==="modalBg")closeModal()};
 
-async function refresh(){const r=await api("/api/state");if(r){STATE=r;render()}}
+async function refresh(){
+  const r=await api("/api/state");
+  // state 接口直接返回 {tokens,storages,jobs}，没有 ok 字段。用 tokens 数组判定成功，
+  // 失败时（api 返回 {ok:false,error}）保留旧状态，避免错误对象覆盖 STATE 导致渲染异常。
+  if(r&&Array.isArray(r.tokens)){STATE=r;render()}
+}
 
 /* ---------- tokens ---------- */
 const Tokens={
@@ -248,11 +338,11 @@ const Tokens={
     Tokens._tid=id;
     modal(`<h3>账号仓库（${r.result.length} 个）</h3>
       ${fresh.length?`<div style="max-height:340px;overflow:auto">
-      <table><tr><th>仓库</th><th>类型</th><th>可见</th><th></th></tr>`+
-      fresh.map(x=>`<tr><td class="mono">${esc(x.id)}</td>
-        <td><span class="pill n">${esc(x.repo_type)}</span></td>
-        <td>${x.private?'<span class="pill r">私有</span>':'<span class="pill g">公开</span>'}</td>
-        <td><button class="btn sm" onclick="Tokens.importRepo('${esc(x.id)}','${x.repo_type}')">导入</button></td></tr>`).join("")+
+      <table><thead><tr><th>仓库</th><th>类型</th><th>可见</th><th></th></tr></thead>`+
+      fresh.map(x=>`<tr><td data-label="仓库" class="mono">${esc(x.id)}</td>
+        <td data-label="类型"><span class="pill n">${esc(x.repo_type)}</span></td>
+        <td data-label="可见">${x.private?'<span class="pill r">私有</span>':'<span class="pill g">公开</span>'}</td>
+        <td data-label="操作"><div class="acts"><button class="btn sm" onclick="Tokens.importRepo(${lit(x.id)},${lit(x.repo_type)})">导入</button></div></td></tr>`).join("")+
       `</table></div>`:`<div class="empty">全部仓库均已导入</div>`}
       <div class="acts"><button class="btn" onclick="closeModal()">关闭</button></div>`)},
   async importRepo(repoId,repoType){
@@ -263,14 +353,14 @@ const Tokens={
 let _tkCache=null;
 function renderTokens(){
   const el=$("#tokenList");
-  el.innerHTML=!STATE.tokens.length?`<div class="empty">还没有令牌。公开仓库匿名即可，私有仓库需要 fine-grained token。</div>`:
-  `<table><tr><th>名称</th><th>账号</th><th>值</th><th style="width:170px"></th></tr>`+
-  STATE.tokens.map(t=>`<tr><td><b>${esc(t.label||"(未命名)")}</b></td>
-    <td>${esc(t.who||'<span class="muted">未验证</span>')}</td>
-    <td class="mono muted">${esc(t.enc)}</td>
-    <td style="white-space:nowrap">
+  setHTML(el,!STATE.tokens.length?`<div class="empty">还没有令牌。公开仓库匿名即可，私有仓库需要 fine-grained token。</div>`:
+  `<table><thead><tr><th>名称</th><th>账号</th><th>值</th><th style="width:170px"></th></tr></thead>`+
+  STATE.tokens.map(t=>`<tr><td data-label="名称"><b>${esc(t.label||"(未命名)")}</b></td>
+    <td data-label="账号">${t.who?esc(t.who):'<span class="muted">未验证</span>'}</td>
+    <td data-label="值" class="mono muted">${esc(t.enc)}</td>
+    <td data-label="操作"><div class="acts">
       <button class="btn sm" onclick="Tokens.listRepos('${t.id}')">列出仓库</button>
-      <button class="btn danger sm" onclick="Tokens.del('${t.id}')">删除</button></td></tr>`).join("")+"</table>";
+      <button class="btn danger sm" onclick="Tokens.del('${t.id}')">删除</button></div></td></tr>`).join("")+"</table>");
 }
 
 /* ---------- storages ---------- */
@@ -305,39 +395,39 @@ const Storages={
 };
 function renderStorages(){
   const el=$("#storageList");
-  el.innerHTML=!STATE.storages.length?`<div class="empty">还没有仓库。添加后即可浏览文件与配置同步。</div>`:
-  `<table><tr><th>名称</th><th>仓库</th><th>类型</th><th>令牌</th><th>验证</th><th style="width:230px"></th></tr>`+
+  setHTML(el,!STATE.storages.length?`<div class="empty">还没有仓库。添加后即可浏览文件与配置同步。</div>`:
+  `<table><thead><tr><th>名称</th><th>仓库</th><th>类型</th><th>令牌</th><th>验证</th><th style="width:230px"></th></tr></thead>`+
   STATE.storages.map(s=>{
     const tk=STATE.tokens.find(t=>t.id===s.token_id);
-    return `<tr><td><b>${esc(s.label)}</b></td>
-    <td><a href="https://huggingface.co/${s.repo_type==="model"?"":s.repo_type+"s/"}${esc(s.repo_id)}" target="_blank" class="mono">${esc(s.repo_id)}</a></td>
-    <td><span class="pill n">${esc(s.repo_type)}</span></td>
-    <td class="muted">${tk?esc(tk.label||tk.id):'<span class="muted">匿名</span>'}</td>
-    <td>${s.last_verify?`<span class="pill g">✓ ${fmtTime(s.last_verify)}</span>`:'<span class="pill n">未验证</span>'}</td>
-    <td style="white-space:nowrap">
+    return `<tr><td data-label="名称"><b>${esc(s.label||s.repo_id)}</b></td>
+    <td data-label="仓库"><a href="https://huggingface.co/${s.repo_type==="model"?"":s.repo_type+"s/"}${esc(s.repo_id)}" target="_blank" class="mono">${esc(s.repo_id)}</a></td>
+    <td data-label="类型"><span class="pill n">${esc(s.repo_type)}</span></td>
+    <td data-label="令牌" class="muted">${tk?esc(tk.label||tk.id):'<span class="muted">匿名</span>'}</td>
+    <td data-label="验证">${s.last_verify?`<span class="pill g">✓ ${fmtTime(s.last_verify)}</span>`:'<span class="pill n">未验证</span>'}</td>
+    <td data-label="操作"><div class="acts">
       <button class="btn sm" onclick="Storages.verify('${s.id}')">验证</button>
       <button class="btn sm" onclick="Browse.openWith('${s.id}')">浏览</button>
       <button class="btn sm" onclick="Storages.squash('${s.id}')" style="color:var(--amber)">压缩</button>
-      <button class="btn danger sm" onclick="Storages.del('${s.id}')">删除</button>
-    </td></tr>`}).join("")+"</table>";
+      <button class="btn danger sm" onclick="Storages.del('${s.id}')">删除</button></div>
+    </td></tr>`}).join("")+"</table>");
   // 统计
   const nTok=STATE.tokens.length,nSt=STATE.storages.length,nJob=STATE.jobs.filter(j=>j.enabled).length,
     nErr=STATE.jobs.filter(j=>j.last_status==="error").length;
-  $("#statBoxes").innerHTML=
+  setHTML($("#statBoxes"),
     `<div class="box"><div class="n">${nSt}</div><div class="l">仓库</div></div>
      <div class="box"><div class="n">${nTok}</div><div class="l">令牌</div></div>
      <div class="box"><div class="n">${nJob}</div><div class="l">启用中的任务</div></div>
-     <div class="box"><div class="n" style="${nErr?'color:var(--red)':''}">${nErr}</div><div class="l">失败任务</div></div>`;
+     <div class="box"><div class="n" style="${nErr?'color:var(--red)':''}">${nErr}</div><div class="l">失败任务</div></div>`);
   // 浏览下拉保持当前选择（innerHTML 重写会丢选中态）
   const sel=$("#browseStorage");
   const cur=sel.value||Browse.sid;
-  sel.innerHTML=STATE.storages.map(s=>`<option value="${s.id}">${esc(s.label)} · ${esc(s.repo_id)}</option>`).join("");
-  if(cur&&STATE.storages.some(s=>s.id===cur))sel.value=cur;
+  const opts=STATE.storages.map(s=>`<option value="${s.id}">${stOpt(s)}</option>`).join("");
+  if(sel._h!==opts){sel.innerHTML=opts;sel._h=opts;if(cur&&STATE.storages.some(s=>s.id===cur))sel.value=cur}
 }
 
 /* ---------- jobs ---------- */
 const Jobs={
-  openForm(job){const opts=STATE.storages.map(s=>`<option value="${s.id}"${job&&job.storage_id===s.id?" selected":""}>${esc(s.label)} · ${esc(s.repo_id)}</option>`).join("");
+  openForm(job){const opts=STATE.storages.map(s=>`<option value="${s.id}"${job&&job.storage_id===s.id?" selected":""}>${stOpt(s)}</option>`).join("");
     if(!opts.length)return toast("请先添加仓库",true);
     const j=job||{};
     const sel=(v,cur)=>v===cur?" selected":"";
@@ -356,12 +446,11 @@ const Jobs={
     <div><label>压缩模式</label><select id="jbComp">
       <option value=""${sel("",j.compress)}>逐文件镜像</option><option value="zip"${sel("zip",j.compress)}>整目录 zip</option><option value="targz"${sel("targz",j.compress)}>整目录 tar.gz</option></select></div></div>
     <div class="row"><div><label>并发上传数</label><input id="jbConc" type="number" value="${j.concurrency||3}" min="1" max="8"></div>
-    <div><label style="visibility:hidden">-</label><button class="btn" id="jbEnableBtn" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'已启用':'已停用';this.classList.add('primary')" style="width:100%" class="${j.enabled===false?"":"on"}">已启用</button></div></div>
+    <div><label style="visibility:hidden">-</label><button class="btn${j.enabled===false?"":" primary on"}" id="jbEnableBtn" onclick="const b=this,on=b.classList.toggle('on');b.textContent=on?'已启用':'已停用';b.classList.toggle('primary',on)" style="width:100%">${j.enabled===false?"已停用":"已启用"}</button></div></div>
     <div class="full"><label>排除规则 <span class="muted">（每行一个，支持通配符，如 *tmp、*.log、node_modules）</span></label>
     <textarea id="jbExcl" rows="3" placeholder="*tmp&#10;*.log&#10;node_modules&#10;.git" style="width:100%;padding:8.5px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:ui-monospace,Menlo,monospace;background:#fff;color:var(--txt);resize:vertical">${esc(excl)}</textarea></div>
     <div class="acts"><button class="btn" onclick="closeModal()">取消</button>
-    <button class="btn primary" onclick="Jobs.save(${job?`'${j.id}'`:"null"})">${job?"保存":"创建"}</button></div></div>`);
-    setTimeout(()=>{const b=$("#jbEnableBtn");if(b.classList.contains("on"))b.classList.add("primary")},0)},
+    <button class="btn primary" onclick="Jobs.save(${job?`'${j.id}'`:"null"})">${job?"保存":"创建"}</button></div></div>`)},
   async save(id){const body={label:$("#jbLabel").value.trim()||"未命名任务",storage_id:$("#jbStorage").value,
       local_dir:$("#jbLocal").value.trim(),remote_dir:$("#jbRemote").value.trim().replace(/^\/+|\/+$/g,""),
       direction:$("#jbDir").value,
@@ -382,8 +471,8 @@ const Jobs={
 function renderJobs(){
   const el=$("#jobList");
   const dirName={up:"本地→HF",down:"HF→本地",both:"双向"};
-  el.innerHTML=!STATE.jobs.length?`<div class="empty">还没有同步任务。创建后按间隔自动在本地目录与仓库间同步。</div>`:
-  `<table><tr><th>任务</th><th>方向</th><th>模式</th><th>状态</th><th>下次运行</th><th style="width:210px"></th></tr>`+
+  setHTML(el,!STATE.jobs.length?`<div class="empty">还没有同步任务。创建后按间隔自动在本地目录与仓库间同步。</div>`:
+  `<table><thead><tr><th>任务</th><th>方向</th><th>模式</th><th>状态</th><th>下次运行</th><th style="width:210px"></th></tr></thead>`+
   STATE.jobs.map(j=>{
     const st=STATE.storages.find(s=>s.id===j.storage_id);
     const dir=dirName[j.direction]||"本地→HF";
@@ -391,34 +480,45 @@ function renderJobs(){
     const pill=j.last_status==="ok"?'<span class="pill g">正常</span>':
       j.last_status==="error"?'<span class="pill r">失败</span>':
       j.last_status==="running"?'<span class="pill y">执行中</span>':'<span class="pill n">未运行</span>';
-    return `<tr><td><b>${esc(j.label)}</b>${j.last_error?`<div class="muted" style="max-width:260px;white-space:normal">${esc(j.last_error)}</div>`:""}</td>
-    <td><span class="pill n">${dir}</span><div class="mono muted" style="max-width:230px;white-space:normal">${esc(j.local_dir)} ${arrow} ${st?esc(st.label):"?"}/${esc(j.remote_dir||"")}</div></td>
-    <td><span class="pill n">${j.compress==="zip"?"zip":j.compress==="targz"?"tar.gz":"镜像"}</span> <span class="muted">${esc(j.cron_spec)}${j.excludes&&j.excludes.length?` · 排除 ${j.excludes.length} 条`:""}</span></td>
-    <td>${pill}<div class="muted">${fmtTime(j.last_run)}</div></td>
-    <td class="muted">${fmtTime(j.next_run)}</td>
-    <td style="white-space:nowrap">
+    return `<tr><td data-label="任务"><b>${esc(j.label)}</b>${j.last_error?`<div class="muted" style="max-width:260px;white-space:normal">${esc(j.last_error)}</div>`:""}</td>
+    <td data-label="方向"><span class="pill n">${dir}</span><div class="mono muted" style="max-width:230px;white-space:normal">${esc(j.local_dir)} ${arrow} ${st?esc(stName(st)):"?"}/${esc(j.remote_dir||"")}</div></td>
+    <td data-label="模式"><span class="pill n">${j.compress==="zip"?"zip":j.compress==="targz"?"tar.gz":"镜像"}</span> <span class="muted">${esc(j.cron_spec)}${j.excludes&&j.excludes.length?` · 排除 ${j.excludes.length} 条`:""}</span></td>
+    <td data-label="状态">${pill}<div class="muted">${fmtTime(j.last_run)}</div></td>
+    <td data-label="下次运行" class="muted">${fmtTime(j.next_run)}</td>
+    <td data-label="操作"><div class="acts">
       <button class="btn sm" onclick="Jobs.run('${j.id}')">立即运行</button>
       <button class="btn sm" onclick="Jobs.edit('${j.id}')">编辑</button>
       <button class="btn sm" onclick="Jobs.toggle('${j.id}',${!j.enabled})">${j.enabled?"停用":"启用"}</button>
-      <button class="btn danger sm" onclick="Jobs.del('${j.id}')">删除</button>
-    </td></tr>`}).join("")+"</table>";
+      <button class="btn danger sm" onclick="Jobs.del('${j.id}')">删除</button></div>
+    </td></tr>`}).join("")+"</table>");
 }
 
 /* ---------- transfer（上传/下载进度） ---------- */
+const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
 const Xfer={
-  items:new Map(),// id -> {name,remote,phase,done,total,err,finished,node}
+  items:new Map(),// id -> {name,remote,phase,done,total,err,finished,node,job,sid,path,replay}
   /* 面板与单条进度节点 */
-  ensure(){const p=$("#xfers");p.classList.add("show")},
+  ensure(){const p=$("#xfers");p.classList.add("show");this.count()},
+  count(){
+    let act=0,ok=0,bad=0;
+    for(const it of this.items.values()){
+      if(it.finished){if(it.phase==="完成")ok++;else if(it.err)bad++}else act++
+    }
+    const c=document.querySelector("#xfers .hd .cnt");
+    if(c)c.textContent=this.items.size
+      ?`· ${act?act+" 进行中":"空闲"}${ok?" / "+ok+" 完成":""}${bad?" / "+bad+" 失败":""}`:"";
+  },
+  toggle(){$("#xfers").classList.toggle("collapsed")},
   node(id,name,size){
     const d=document.createElement("div");d.className="xf";
-    d.innerHTML=`<div class="nm">${esc(name)}<span class="st">准备中</span></div>
+    d.innerHTML=`<div class="nm">${esc(name)}<span class="st">准备中</span><button class="retry" style="display:none" onclick="Xfer.retry(${lit(id)})">重试</button></div>
       <div class="bar"><i></i></div>
       <div class="meta"><span class="pct">0%</span><span class="sz">${fmtSize(size)}</span></div>`;
     $("#xfList").appendChild(d);
     return d;
   },
-  add(id,name,size,remote){
-    const it={id,name,size:size||0,remote,phase:"准备中",done:0,total:size||0,err:"",finished:false};
+  add(id,name,size,remote,job,replay){
+    const it={id,name,size:size||0,remote,phase:"准备中",done:0,total:size||0,err:"",finished:false,job,replay};
     it.node=this.node(id,name,size);
     this.items.set(id,it);this.ensure();
     return it;
@@ -438,12 +538,24 @@ const Xfer={
     n.querySelector(".pct").textContent=it.finished&&it.phase==="完成"?"完成":(total?pct+"%":"");
     n.querySelector(".sz").textContent=total?`${fmtSize(done)} / ${fmtSize(total)}`:fmtSize(done);
     if(it.err){n.querySelector(".sz").textContent=it.err}
+    const rb=n.querySelector(".retry");
+    if(rb)rb.style.display=(it.finished&&it.err&&(it.job||it.replay))?"":"none";
+    this.count();
   },
   done(id,phase){this.update(id,{finished:true,phase:phase||"完成",done:this.items.get(id)?.total||this.items.get(id)?.size})},
   fail(id,msg){this.update(id,{finished:true,phase:"失败",err:msg||"失败"})},
+  /* 重试：上传项沿用原快照重新入队；下载项重放同一下载。 */
+  retry(id){
+    const it=this.items.get(id);
+    if(!it)return;
+    it.node?.remove();this.items.delete(id);this.count();
+    if(it.job){this.enqueue([it.job],true);return}
+    if(it.replay){it.replay();return}
+  },
   clear(){
     for(const [id,it] of [...this.items]){if(it.finished){it.node?.remove();this.items.delete(id)}}
     if(!this.items.size)$("#xfers").classList.remove("show");
+    this.count();
   },
   /* 选文件 / 选文件夹 */
   pickFiles(input){const fs=[...input.files];input.value="";if(!fs.length)return;this.enqueue(fs.map(f=>({file:f,rel:f.name})))},
@@ -451,23 +563,35 @@ const Xfer={
     // webkitRelativePath 形如 "根目录/子/文件"
     this.enqueue(fs.map(f=>({file:f,rel:f.webkitRelativePath||f.name})))},
   queue:[],busy:false,
-  enqueue(list){if(!Browse.sid)return toast("请先选择仓库",true);
-    this.queue.push(...list);if(!this.busy)this.pump()},
+  /* 入队时快照目标仓库与目录，避免上传途中切换目录导致传错位置；
+     重试项自带快照优先，不受当前浏览位置影响。 */
+  enqueue(list,front){
+    if(!Browse.sid&&!list.some(j=>j.sid))return toast("请先选择仓库",true);
+    const snap={sid:Browse.sid,path:Browse.path};
+    const jobs=list.map(j=>({...j,sid:j.sid??snap.sid,path:j.path??snap.path}));
+    if(front)this.queue.unshift(...jobs);else this.queue.push(...jobs);
+    $("#xfers").classList.remove("collapsed");
+    if(!this.busy)this.pump();
+  },
   async pump(){
-    this.busy=true;
+    this.busy=true;let touched=false;
     while(this.queue.length){
       const job=this.queue.shift();
-      try{await this.uploadOne(job)}catch(e){toast("上传失败: "+e,true)}
+      try{
+        const ok=await this.uploadOne(job);
+        // 只在上传到「当前正在浏览的目录」时才刷新文件树
+        if(ok&&job.sid===Browse.sid&&(job.path||"")===(Browse.path||""))touched=true;
+      }catch(e){toast("上传失败: "+e,true)}
     }
     this.busy=false;
-    Browse.render(Browse.path);
+    if(touched&&Browse.sid&&Browse.render)Browse.render(Browse.path);
   },
   /* 单文件上传：XHR 显示 浏览器→服务器，服务端→HF 走轮询 */
-  uploadOne({file,rel}){
-    const sid=Browse.sid;
-    const remote=(Browse.path?Browse.path+"/":"")+rel.replace(/^\/+/,"");
-    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
-    this.add(id,rel,file.size,remote);
+  uploadOne(job){
+    const {file,rel,sid,path}=job;
+    const remote=(path?path+"/":"")+rel.replace(/^\/+/,"");
+    const id=uid();
+    this.add(id,rel,file.size,remote,job);
     return new Promise(resolve=>{
       const fd=new FormData();
       fd.append("file",file);
@@ -475,7 +599,7 @@ const Xfer={
       fd.append("progress_id",id);
       const xhr=new XMLHttpRequest();
       xhr.open("POST",apiUrl(`/api/storages/${sid}/upload`));
-      let pollTimer=null,lastDone=-1,same=0;
+      let pollTimer=null;
       const stopPoll=()=>{if(pollTimer){clearInterval(pollTimer);pollTimer=null}};
       const startPoll=()=>{
         stopPoll();
@@ -493,79 +617,97 @@ const Xfer={
       xhr.upload.onload=()=>{this.update(id,{phase:"上传到 HF",done:0,total:file.size});startPoll()};
       xhr.onload=()=>{
         stopPoll();
-        if(xhr.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);resolve();return}
+        if(xhr.status===401){location.href=loginHref();resolve(false);return}
         let r={};try{r=JSON.parse(xhr.responseText||"{}")}catch(e){}
-        r.ok?this.done(id,"完成"):this.fail(id,r.error||("HTTP "+xhr.status));
-        resolve();
+        if(r.ok){this.done(id,"完成")}else{this.fail(id,r.error||("HTTP "+xhr.status))}
+        resolve(!!r.ok);
       };
-      xhr.onerror=()=>{stopPoll();this.fail(id,"网络错误");resolve()};
+      xhr.onerror=()=>{stopPoll();this.fail(id,"网络错误");resolve(false)};
       xhr.send(fd);
     });
   },
-  /* 流式下载并显示进度：下载完成后再触发保存 */
+  /* 下载：优先 File System Access 流式写盘（大文件不占内存），不支持时回退 Blob。
+     picker 必须在用户手势内同步调用，因此先弹保存框再请求。 */
   async download(url,name,size){
-    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
-    const it=this.add(id,name,size||0);
+    const id=uid();
+    // 失败后「重试」重放同一下载（同一 url/文件名）；下载不依赖浏览位置。
+    const replay=()=>this.download(url,name,size);
+    const it=this.add(id,name,size||0,undefined,undefined,replay);
+    let handle=null,writer=null;
+    const cleanup=()=>{it.node?.remove();this.items.delete(id);
+      if(!this.items.size)$("#xfers").classList.remove("show");this.count()};
+    if(window.showSaveFilePicker){
+      try{
+        handle=await window.showSaveFilePicker({suggestedName:(name||"download").replace(/[\\/:*?"<>|]/g,"_")});
+        writer=await handle.createWritable();
+      }catch(err){
+        if(err&&err.name==="AbortError"){cleanup();return}
+        handle=null;writer=null;// 不支持或失败则回退 Blob
+      }
+    }
     try{
       const res=await fetch(url);
-      if(res.status===401){location.href="login?next="+encodeURIComponent(location.pathname+location.search);it.node?.remove();this.items.delete(id);return}
+      if(res.status===401){location.href=loginHref();if(writer){try{await writer.abort()}catch(e){}}cleanup();return}
       const ct=(res.headers.get("Content-Type")||"");
       if(!res.ok||ct.includes("application/json")){
         let msg="下载失败";try{const j=await res.json();msg=j.error||msg}catch(e){}
+        // 只丢弃写入，不删除用户选中的目标文件
+        if(writer){try{await writer.abort()}catch(e){}}
         this.fail(id,msg);toast(msg,true);return}
       const cd=res.headers.get("Content-Disposition")||"";
       const m=/filename\*=UTF-8''([^;]+)/.exec(cd);
       if(m){try{name=decodeURIComponent(m[1])}catch(e){}}
       const total=Number(res.headers.get("Content-Length"))||size||0;
       this.update(id,{total});
-      const reader=res.body.getReader();const chunks=[];let done=0;
+      const reader=res.body.getReader();let done=0;const chunks=[];
       for(;;){
         const {done:fin,value}=await reader.read();
         if(fin)break;
-        chunks.push(value);done+=value.length;
+        if(writer)await writer.write(value);else chunks.push(value);
+        done+=value.length;
         this.update(id,{done,phase:"下载"});
       }
-      const blob=new Blob(chunks,{type:ct||"application/octet-stream"});
-      const a=document.createElement("a");
-      const u=URL.createObjectURL(blob);
-      a.href=u;a.download=name||"download";
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(u),15000);
+      if(writer){await writer.close()}
+      else{
+        const blob=new Blob(chunks,{type:ct||"application/octet-stream"});
+        const a=document.createElement("a");
+        const u=URL.createObjectURL(blob);
+        a.href=u;a.download=name||"download";
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(u),15000);
+      }
       this.update(id,{done:total||done,total:total||done});this.done(id,"完成");
-    }catch(e){this.fail(id,"下载失败: "+e);toast("下载失败: "+e,true)}
+    }catch(e){if(writer){try{await writer.abort()}catch(x){}}this.fail(id,"下载失败: "+e);toast("下载失败: "+e,true)}
   }
 };
 
 /* ---------- browse ---------- */
 const Browse={path:"",sid:null,
   openWith(id){document.querySelector('[data-tab="browse"]').click();$("#browseStorage").value=id;this.load()},
-  async load(){this.sid=$("#browseStorage").value;if(!this.sid){$("#browseTree").innerHTML=`<div class="empty">尚无仓库，先到「仓库」页添加</div>`;return}this.render("")},
+  async load(){this.sid=$("#browseStorage").value;if(!this.sid){setHTML($("#browseTree"),`<div class="empty">尚无仓库，先到「仓库」页添加</div>`);return}this.render("")},
   async render(path){this.path=path;
-    if(!this.sid){$("#browseTree").innerHTML=`<div class="empty">尚无仓库，先到「仓库」页添加</div>`;$("#browseCrumbs").innerHTML="";return}
+    if(!this.sid){setHTML($("#browseTree"),`<div class="empty">尚无仓库，先到「仓库」页添加</div>`);setHTML($("#browseCrumbs"),"");return}
     const r=await api(`/api/storages/${this.sid}/tree?path=${encodeURIComponent(path)}`);
     const cr=$("#browseCrumbs"),tree=$("#browseTree");
-    if(!r.ok){tree.innerHTML=`<div class="empty" style="color:var(--red)">${esc(r.error)}</div>`;cr.innerHTML="";return}
+    if(!r.ok){setHTML(tree,`<div class="empty" style="color:var(--red)">${esc(r.error)}</div>`);setHTML(cr,"");return}
     const parts=path?path.split("/"):[];
-    cr.innerHTML=`<a onclick="Browse.render('')">根目录</a>`+
-      parts.map((p,i)=>` / <a onclick="Browse.render('${parts.slice(0,i+1).join("/").replace(/'/g,"\\'")}')">${esc(p)}</a>`).join("");
-    const del=`<button class="del" onclick="Browse.delFile('${this.sid}','{PATH}')">删除</button>`;
-    tree.innerHTML=!r.result.length?`<div class="empty">空目录</div>`:
+    setHTML(cr,`<a onclick="Browse.render('')">根目录</a>`+
+      parts.map((p,i)=>` / <a onclick="Browse.render(${lit(parts.slice(0,i+1).join("/"))})">${esc(p)}</a>`).join(""));
+    const d=lit(this.sid);
+    setHTML(tree,!r.result.length?`<div class="empty">空目录</div>`:
       r.result.map(e=>{
         const name=e.path.split("/").pop();
-        const full=e.path.replace(/'/g,"\\'");
-        const d=Browse.sid;
-        const delBtn=`<button class="del" onclick="Browse.delFile('${d}','${full}')">删除</button>`;
+        const full=lit(e.path);
         if(e.type==="directory"){
-          const dn=esc(name);
-          return `<div class="row" onclick="Browse.render('${full}')">📁 ${dn}
-            <span class="sz"></span>
-            <button class="dlzip" onclick="event.stopPropagation();Browse.downloadFolder('${d}','${full}','${dn}')">打包下载</button></div>`}
+          return `<div class="row" onclick="Browse.render(${full})"><span class="fname">📁 ${esc(name)}</span>
+            <button class="dlzip" onclick="event.stopPropagation();Browse.downloadFolder(${d},${full},${lit(name)})">打包下载</button></div>`}
         const meta=e.lfs?` <span class="pill n">LFS</span>`:"";
         const sz=e.lfs?.size??e.size;
-        return `<div class="row" onclick="Browse.openLink('${full}')">📄 ${esc(name)}${meta}
+        return `<div class="row" onclick="Browse.openLink(${full})"><span class="fname">📄 ${esc(name)}${meta}</span>
           <span class="sz">${fmtSize(sz)} · ${fmtTime(e.lastCommit?.date)}</span>
-          <button class="del" style="color:var(--blue);opacity:1" onclick="event.stopPropagation();Browse.download('${d}','${full}',${sz||0})">下载</button>${delBtn}</div>`;
-      }).join("")},
+          <button class="dlzip" onclick="event.stopPropagation();Browse.download(${d},${full},${sz||0})">下载</button>
+          <button class="del" onclick="event.stopPropagation();Browse.delFile(${d},${full})">删除</button></div>`;
+      }).join(""));},
   openLink(p){const s=STATE.storages.find(x=>x.id===this.sid)||{};
     const base=s.repo_type==="model"?(s.endpoint||"https://huggingface.co")+"/"+s.repo_id
       :(s.endpoint||"https://huggingface.co")+"/"+s.repo_type+"s/"+s.repo_id;
@@ -624,10 +766,13 @@ function render(){
 
 /* init */
 const idEl=$("#squashCurl");
+if(idEl)idEl.textContent=`curl -X POST -b cookie.txt ${location.origin}${BASE}/api/storages/<id>/squash`;
+const lo=$("#logoutLink");if(lo)lo.href=BASE+"/logout";
 refresh().then(()=>{
   document.querySelectorAll(".tabs button")[0].click();
 });
-setInterval(refresh, 10000);
+/* 轮询仅在页面可见时进行，后台标签页不发请求 */
+setInterval(()=>{if(!document.hidden)refresh()}, 10000);
 </script>
 </body>
 </html>

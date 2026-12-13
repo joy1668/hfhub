@@ -135,13 +135,31 @@ func (a *auth) clearFail(ip string) {
 	a.mu.Unlock()
 }
 
-// safeNext 只允许站内相对路径，防止开放重定向。默认 "./" 保证部署在
-// 反向代理子路径下时回跳仍留在该前缀内。
-func safeNext(next string) string {
-	if next == "" || next[0] != '/' || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/login") {
+// relNext 把站内绝对路径转成相对登录页的路径。登录页可能挂在反向代理前缀下
+// （如 /api/app-market/panel/hfhub/proxy/login），而服务端只看到剥离前缀后的
+// /login，因此不能回跳绝对路径——那会丢掉前缀。相对形式由浏览器按登录页所在
+// 目录解析，根部署与前缀部署都成立。只接受站内路径，防开放重定向。
+func relNext(next string) string {
+	n := strings.TrimPrefix(strings.TrimSpace(next), "/")
+	if n == "" || strings.HasPrefix(n, "/") || strings.Contains(n, "..") || strings.ContainsAny(n, "\\\r\n") {
 		return "./"
 	}
-	return next
+	if n[0] == '?' || n[0] == '#' {
+		return "./" + n
+	}
+	head := n
+	if i := strings.IndexAny(head, "?#"); i >= 0 {
+		head = head[:i]
+	}
+	// 首段形如 scheme: 的一律视为外链（http:、javascript: 等）
+	if strings.Contains(head, ":") {
+		return "./"
+	}
+	// 回跳目标是登录页自身会造成重定向循环
+	if head == "login" || strings.HasPrefix(head, "login/") {
+		return "./"
+	}
+	return n
 }
 
 func (a *auth) renderLogin(w http.ResponseWriter, code int, errMsg, next, user string) {
@@ -153,7 +171,7 @@ func (a *auth) renderLogin(w http.ResponseWriter, code int, errMsg, next, user s
 	}
 	_ = a.tpl.ExecuteTemplate(w, "login.html", map[string]string{
 		"Error": errMsg,
-		"Next":  safeNext(next),
+		"Next":  relNext(next),
 		"User":  user,
 	})
 }
@@ -208,7 +226,7 @@ func (a *auth) Handler(next http.Handler) http.Handler {
 				return
 			}
 			if a.authed(r) {
-				http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
+				redirectRel(w, relNext(r.URL.Query().Get("next")))
 				return
 			}
 			a.renderLogin(w, http.StatusOK, "", r.URL.Query().Get("next"), "")
@@ -221,8 +239,7 @@ func (a *auth) Handler(next http.Handler) http.Handler {
 
 		case r.URL.Path == "/logout":
 			http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
-			// 相对路径，放在反向代理前缀下也能正确跳回登录页
-			http.Redirect(w, r, "login", http.StatusSeeOther)
+			redirectRel(w, "./login")
 			return
 
 		case a.authed(r):
@@ -236,12 +253,32 @@ func (a *auth) Handler(next http.Handler) http.Handler {
 			_, _ = w.Write([]byte(`{"ok":false,"error":"未登录或会话已过期","login":"login"}`))
 			return
 		}
-		target := "login"
-		if n := safeNext(r.URL.RequestURI()); n != "./" {
+		// 相对路径跳转：按当前目录深度回退到根再进 login，兼容深层路径与反代前缀。
+		target := upToRoot(r.URL.Path) + "login"
+		if n := relNext(r.URL.RequestURI()); n != "./" {
 			target += "?next=" + urlQueryEscape(n)
 		}
-		http.Redirect(w, r, target, http.StatusSeeOther)
+		redirectRel(w, target)
 	})
+}
+
+// redirectRel 下发 303 相对跳转。不能用 http.Redirect：它会把相对 Location
+// 按请求路径拼成绝对路径，从而丢掉反向代理前缀；这里直接写头，保留相对形式
+// 由浏览器自行解析。Location 里的非 ASCII 先做 %XX 编码。
+func redirectRel(w http.ResponseWriter, target string) {
+	var b strings.Builder
+	for _, c := range []byte(target) {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+			b.WriteByte(c)
+		case strings.IndexByte("-_.~/?&=%#:@!$'()*+,;", c) >= 0:
+			b.WriteByte(c)
+		default:
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	w.Header().Set("Location", b.String())
+	w.WriteHeader(http.StatusSeeOther)
 }
 
 func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +288,7 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	user := strings.TrimSpace(r.PostFormValue("username"))
 	pass := r.PostFormValue("password")
-	next := safeNext(r.PostFormValue("next"))
+	next := relNext(r.PostFormValue("next"))
 	ip := clientIP(r)
 
 	if a.throttled(ip) {
@@ -267,7 +304,26 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	a.clearFail(ip)
 	a.setCookie(w, r)
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	// 同样用相对跳转：http.Redirect 会把 "x/y" 按 /login 目录拼成 "/x/y"，
+	// 反代前缀部署下就丢掉了前缀。redirectRel 原样下发，由浏览器解析。
+	redirectRel(w, next)
+}
+
+// upToRoot 按请求路径的目录深度返回 "../" 串，用于构造相对跳转，
+// 使深层路径未登录时也能回到根下的登录页（如 /x/y → ../login，而不是
+// 相对同级资源的 /x/login）。挂反向代理前缀时，服务端看到的是剥离前缀后的
+// 路径，相对回退同样落在应用根内；iframe 内的 API 401 由前端 relNext 兜底。
+func upToRoot(p string) string {
+	segs := 0
+	for _, s := range strings.Split(p, "/") {
+		if s != "" {
+			segs++
+		}
+	}
+	if !strings.HasSuffix(p, "/") && segs > 0 {
+		segs-- // 末段是文件/资源名，目录深度不含它
+	}
+	return strings.Repeat("../", segs)
 }
 
 // urlQueryEscape 仅用于 next 参数编码，避免额外导入 net/url。
