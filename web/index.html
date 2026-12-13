@@ -186,7 +186,7 @@ const api=(u,o)=>fetch(apiUrl(u),o).then(r=>{
   return r.json()
 });
 let STATE={tokens:[],storages:[],jobs:[]};
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast show"+(err?" err":"");
   clearTimeout(t._h);t._h=setTimeout(()=>t.className="toast",3200)}
 function fmtSize(n){if(n==null)return"";const u=["B","KB","MB","GB","TB"];let i=0;
@@ -315,36 +315,43 @@ function renderStorages(){
 
 /* ---------- jobs ---------- */
 const Jobs={
-  openForm(){const opts=STATE.storages.map(s=>`<option value="${s.id}">${esc(s.label)} · ${esc(s.repo_id)}</option>`).join("");
+  openForm(job){const opts=STATE.storages.map(s=>`<option value="${s.id}"${job&&job.storage_id===s.id?" selected":""}>${esc(s.label)} · ${esc(s.repo_id)}</option>`).join("");
     if(!opts.length)return toast("请先添加仓库",true);
-    modal(`<h3>新建同步任务</h3><div class="form">
-    <div><label>任务名称</label><input id="jbLabel" placeholder="例如 每日备份 docs"></div>
+    const j=job||{};
+    const sel=(v,cur)=>v===cur?" selected":"";
+    const excl=Array.isArray(j.excludes)?j.excludes.join("\n"):"";
+    modal(`<h3>${job?"编辑同步任务":"新建同步任务"}</h3><div class="form">
+    <div><label>任务名称</label><input id="jbLabel" placeholder="例如 每日备份 docs" value="${esc(j.label||"")}"></div>
     <div><label>目标仓库</label><select id="jbStorage">${opts}</select></div>
     <div><label>同步方向</label><select id="jbDir">
-      <option value="up">本地 → HF（上传）</option>
-      <option value="down">HF → 本地（下载）</option>
-      <option value="both">本地 ⇄ HF（双向）</option></select></div>
-    <div class="row"><div><label>本地目录</label><input id="jbLocal" placeholder="/data/backup/docs"></div>
-    <div><label>远端目录</label><input id="jbRemote" placeholder="backup/docs（可空=根）"></div></div>
+      <option value="up"${sel("up",j.direction||"up")}>本地 → HF（上传）</option>
+      <option value="down"${sel("down",j.direction)}>HF → 本地（下载）</option>
+      <option value="both"${sel("both",j.direction)}>本地 ⇄ HF（双向）</option></select></div>
+    <div class="row"><div><label>本地目录</label><input id="jbLocal" placeholder="/data/backup/docs" value="${esc(j.local_dir||"")}"></div>
+    <div><label>远端目录</label><input id="jbRemote" placeholder="backup/docs（可空=根）" value="${esc(j.remote_dir||"")}"></div></div>
     <div class="row"><div><label>同步间隔</label><select id="jbCron">
-      <option value="10m">每 10 分钟</option><option value="30m">每 30 分钟</option>
-      <option value="1h">每 1 小时</option><option value="6h">每 6 小时</option>
-      <option value="24h" selected>每 24 小时</option></select></div>
+      ${["10m","30m","1h","6h","24h"].map(v=>`<option value="${v}"${sel(v,j.cron_spec||"24h")}>${{"10m":"每 10 分钟","30m":"每 30 分钟","1h":"每 1 小时","6h":"每 6 小时","24h":"每 24 小时"}[v]}</option>`).join("")}</select></div>
     <div><label>压缩模式</label><select id="jbComp">
-      <option value="">逐文件镜像</option><option value="zip">整目录 zip</option><option value="targz">整目录 tar.gz</option></select></div></div>
-    <div class="row"><div><label>并发上传数</label><input id="jbConc" type="number" value="3" min="1" max="8"></div>
-    <div><label style="visibility:hidden">-</label><button class="btn" id="jbEnableBtn" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'已启用':'已停用';this.classList.add('primary')" style="width:100%" class="on">已启用</button></div></div>
+      <option value=""${sel("",j.compress)}>逐文件镜像</option><option value="zip"${sel("zip",j.compress)}>整目录 zip</option><option value="targz"${sel("targz",j.compress)}>整目录 tar.gz</option></select></div></div>
+    <div class="row"><div><label>并发上传数</label><input id="jbConc" type="number" value="${j.concurrency||3}" min="1" max="8"></div>
+    <div><label style="visibility:hidden">-</label><button class="btn" id="jbEnableBtn" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'已启用':'已停用';this.classList.add('primary')" style="width:100%" class="${j.enabled===false?"":"on"}">已启用</button></div></div>
+    <div class="full"><label>排除规则 <span class="muted">（每行一个，支持通配符，如 *tmp、*.log、node_modules）</span></label>
+    <textarea id="jbExcl" rows="3" placeholder="*tmp&#10;*.log&#10;node_modules&#10;.git" style="width:100%;padding:8.5px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:ui-monospace,Menlo,monospace;background:#fff;color:var(--txt);resize:vertical">${esc(excl)}</textarea></div>
     <div class="acts"><button class="btn" onclick="closeModal()">取消</button>
-    <button class="btn primary" onclick="Jobs.save()">创建</button></div></div>`);
-    setTimeout(()=>{const b=$("#jbEnableBtn");b.classList.add("on","primary")},0)},
-  async save(){const r=await api("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({label:$("#jbLabel").value.trim()||"未命名任务",storage_id:$("#jbStorage").value,
+    <button class="btn primary" onclick="Jobs.save(${job?`'${j.id}'`:"null"})">${job?"保存":"创建"}</button></div></div>`);
+    setTimeout(()=>{const b=$("#jbEnableBtn");if(b.classList.contains("on"))b.classList.add("primary")},0)},
+  async save(id){const body={label:$("#jbLabel").value.trim()||"未命名任务",storage_id:$("#jbStorage").value,
       local_dir:$("#jbLocal").value.trim(),remote_dir:$("#jbRemote").value.trim().replace(/^\/+|\/+$/g,""),
       direction:$("#jbDir").value,
       cron_spec:$("#jbCron").value,compress:$("#jbComp").value,
       concurrency:parseInt($("#jbConc").value)||3,
-      enabled:$("#jbEnableBtn").classList.contains("on")})});
-    r.ok?(toast("任务已创建"),closeModal(),refresh()):toast(r.error,true)},
+      excludes:($("#jbExcl").value||"").split("\n").map(s=>s.trim()).filter(Boolean),
+      enabled:$("#jbEnableBtn").classList.contains("on")};
+    if(id)body.id=id;
+    const r=await api(id?"/api/jobs/"+id:"/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(body)});
+    r.ok?(toast(id?"任务已保存":"任务已创建"),closeModal(),refresh()):toast(r.error,true)},
+  edit(id){const j=STATE.jobs.find(x=>x.id===id);if(!j)return;this.openForm(j)},
   async toggle(id,enabled){await api("/api/jobs/"+id,{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({id,enabled})});refresh()},
   async run(id){toast("已触发，稍后查看状态");await api("/api/jobs/"+id+"/run",{method:"POST"});setTimeout(refresh,1200)},
@@ -364,11 +371,12 @@ function renderJobs(){
       j.last_status==="running"?'<span class="pill y">执行中</span>':'<span class="pill n">未运行</span>';
     return `<tr><td><b>${esc(j.label)}</b>${j.last_error?`<div class="muted" style="max-width:260px;white-space:normal">${esc(j.last_error)}</div>`:""}</td>
     <td><span class="pill n">${dir}</span><div class="mono muted" style="max-width:230px;white-space:normal">${esc(j.local_dir)} ${arrow} ${st?esc(st.label):"?"}/${esc(j.remote_dir||"")}</div></td>
-    <td><span class="pill n">${j.compress==="zip"?"zip":j.compress==="targz"?"tar.gz":"镜像"}</span> <span class="muted">${esc(j.cron_spec)}</span></td>
+    <td><span class="pill n">${j.compress==="zip"?"zip":j.compress==="targz"?"tar.gz":"镜像"}</span> <span class="muted">${esc(j.cron_spec)}${j.excludes&&j.excludes.length?` · 排除 ${j.excludes.length} 条`:""}</span></td>
     <td>${pill}<div class="muted">${fmtTime(j.last_run)}</div></td>
     <td class="muted">${fmtTime(j.next_run)}</td>
     <td style="white-space:nowrap">
       <button class="btn sm" onclick="Jobs.run('${j.id}')">立即运行</button>
+      <button class="btn sm" onclick="Jobs.edit('${j.id}')">编辑</button>
       <button class="btn sm" onclick="Jobs.toggle('${j.id}',${!j.enabled})">${j.enabled?"停用":"启用"}</button>
       <button class="btn danger sm" onclick="Jobs.del('${j.id}')">删除</button>
     </td></tr>`}).join("")+"</table>";

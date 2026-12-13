@@ -115,7 +115,7 @@ func (s *Scheduler) tick() {
 			if len(res.Errors) > 0 {
 				s.St.SetJobStatus(id, "error", fmt.Sprintf("%d 个错误: %s", len(res.Errors), res.Errors[0]))
 			} else {
-				s.St.SetJobStatus(id, "ok", fmt.Sprintf("上传 %d / 跳过 %d", res.Uploaded, res.Skipped))
+				s.St.SetJobStatus(id, "ok", fmt.Sprintf("上传 %d / 跳过 %d / 排除 %d", res.Uploaded, res.Skipped, res.Excluded))
 			}
 		}(job.ID)
 	}
@@ -136,7 +136,7 @@ func (s *Scheduler) RunNow(id string) error {	job := s.St.GetJob(id)
 		if len(res.Errors) > 0 {
 			s.St.SetJobStatus(id, "error", fmt.Sprintf("%d 个错误: %s", len(res.Errors), res.Errors[0]))
 		} else {
-			s.St.SetJobStatus(id, "ok", fmt.Sprintf("上传 %d / 跳过 %d", res.Uploaded, res.Skipped))
+			s.St.SetJobStatus(id, "ok", fmt.Sprintf("上传 %d / 跳过 %d / 排除 %d", res.Uploaded, res.Skipped, res.Excluded))
 		}
 	}()
 	return nil

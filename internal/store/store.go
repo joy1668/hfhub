@@ -60,6 +60,9 @@ type SyncJob struct {
 	LastError   string `json:"last_error,omitempty"`
 	NextRun     string `json:"next_run,omitempty"`
 	Concurrency int    `json:"concurrency"` // 并发上传数，默认 3
+	// Excludes 排除规则，每行一个 glob（*tmp / *.log / node_modules）。
+	// 上行镜像、压缩打包与下行都遵守；不含斜杠的模式按路径段匹配。
+	Excludes []string `json:"excludes,omitempty"`
 }
 
 // Config 全量配置
@@ -416,6 +419,11 @@ func (s *Store) UpdateJob(j *SyncJob) bool {
 			}
 			if j.Concurrency <= 0 {
 				j.Concurrency = x.Concurrency
+			}
+			// nil = 这次没传（如前端只 toggle enabled），保留原规则；
+			// 空数组是显式清空，必须能被写回。
+			if j.Excludes == nil {
+				j.Excludes = x.Excludes
 			}
 			j.LastRun = x.LastRun
 			j.LastStatus = x.LastStatus
